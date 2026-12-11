@@ -1,0 +1,19 @@
+# Visual Studio local settings
+.vs/
+*.user
+*.suo
+
+# Build output
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+build/
+*.exe
+*.obj
+*.o
+*.pdb
+
+# Generated data and Python cache
+/data/generated/
+__pycache__/
