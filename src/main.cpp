@@ -1,13 +1,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
-
-struct Order {
-    int orderId;
-    int restaurantId;
-    int pickupSlot;
-    int customerId;
-};
+#include "orderflow.h"
 
 void insertOrder(Order*& orders, int& count, int& capacity, Order order) {
     if (count == capacity) {
@@ -96,16 +90,41 @@ bool readNumber(const char* prompt, int& value) {
     }
 }
 
-int main() {
+constexpr Order sampleOrders[] = {
+    {101, 5, 1200, 501},
+    {102, 8, 1200, 502},
+    {103, 5, 1200, 503},
+    {104, 5, 1210, 504}
+};
+
+void runBstDemo() {
+    BstNode* root = nullptr;
+    for (const Order& order : sampleOrders) {
+        insertBst(root, order);
+    }
+
+    std::cout << "BST (5, 1200) count: " << countBst(root, 5, 1200) << '\n';
+    printBstBatch(root, 5, 1200);
+    std::cout << "BST (8, 1200) count: " << countBst(root, 8, 1200) << '\n';
+    std::cout << "BST (5, 1210) count: " << countBst(root, 5, 1210) << '\n';
+    std::cout << "BST (9, 1200) count: " << countBst(root, 9, 1200) << '\n';
+
+    clearBst(root);
+}
+
+int main(int argc, char* argv[]) {
+    if (argc == 2 && std::string(argv[1]) == "--bst-demo") {
+        runBstDemo();
+        return 0;
+    }
     int capacity = 2;
     int count = 0;
     int nextOrderId = 105;
     Order* orders = new Order[capacity];
 
-    insertOrder(orders, count, capacity, {101, 5, 1200, 501});
-    insertOrder(orders, count, capacity, {102, 8, 1200, 502});
-    insertOrder(orders, count, capacity, {103, 5, 1200, 503});
-    insertOrder(orders, count, capacity, {104, 5, 1210, 504});
+     for (const Order& order : sampleOrders) {
+        insertOrder(orders, count, capacity, order);
+    }
 
     std::cout << "Loaded 4 sample orders.\n";
 
