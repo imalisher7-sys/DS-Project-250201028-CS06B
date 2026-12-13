@@ -80,6 +80,59 @@ void printBstBatch(const BstNode* root, int restaurantId, int pickupSlot) {
     }
 }
 
+static void deleteBstOrders(BstOrderNode* entry, bool showDispatch) {
+    while (entry != nullptr) {
+        if (showDispatch) {
+            std::cout << "Dispatched order " << entry->order.orderId << '\n';
+        }
+        BstOrderNode* next = entry->next;
+        delete entry;
+        entry = next;
+    }
+}
+
+static BstNode* detachSmallest(BstNode*& subtree) {
+    if (subtree->left != nullptr) {
+        return detachSmallest(subtree->left);
+    }
+
+    BstNode* smallest = subtree;
+    subtree = smallest->right;
+    return smallest;
+}
+
+int dispatchBst(BstNode*& root, int restaurantId, int pickupSlot) {
+    if (root == nullptr) {
+        return 0;
+    }
+
+    int comparison = compareBatch(restaurantId, pickupSlot, *root);
+    if (comparison < 0) {
+        return dispatchBst(root->left, restaurantId, pickupSlot);
+    }
+    if (comparison > 0) {
+        return dispatchBst(root->right, restaurantId, pickupSlot);
+    }
+
+    BstNode* removed = root;
+    int dispatched = removed->orderCount;
+
+    if (removed->left == nullptr) {
+        root = removed->right;
+    } else if (removed->right == nullptr) {
+        root = removed->left;
+    } else {
+        BstNode* successor = detachSmallest(removed->right);
+        successor->left = removed->left;
+        successor->right = removed->right;
+        root = successor;
+    }
+
+    deleteBstOrders(removed->first, true);
+    delete removed;
+    return dispatched;
+}
+
 void clearBst(BstNode*& root) {
     if (root == nullptr) {
         return;
@@ -87,11 +140,7 @@ void clearBst(BstNode*& root) {
 
     clearBst(root->left);
     clearBst(root->right);
-    while (root->first != nullptr) {
-        BstOrderNode* entry = root->first;
-        root->first = entry->next;
-        delete entry;
-    }
+    deleteBstOrders(root->first, false);
     delete root;
     root = nullptr;
 }

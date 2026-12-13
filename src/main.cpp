@@ -109,6 +109,26 @@ void runBstDemo() {
     std::cout << "BST (5, 1210) count: " << countBst(root, 5, 1210) << '\n';
     std::cout << "BST (9, 1200) count: " << countBst(root, 9, 1200) << '\n';
 
+    // Add keys that exercise the two-child case and preserve the successor's child.
+insertBst(root, {105, 4, 1200, 505});
+insertBst(root, {106, 6, 1200, 506});
+
+std::cout << "\nDispatch the root batch (two children)\n";
+int dispatched = dispatchBst(root, 5, 1200);
+std::cout << "First dispatch count: " << dispatched << '\n';
+dispatched = dispatchBst(root, 5, 1200);
+std::cout << "Second dispatch count: " << dispatched << '\n';
+std::cout << "Pending at (5, 1200): " << countBst(root, 5, 1200) << '\n';
+std::cout << "Pending at (5, 1210): " << countBst(root, 5, 1210) << '\n';
+std::cout << "Pending at (6, 1200): " << countBst(root, 6, 1200) << '\n';
+
+std::cout << "\nDispatch a one-child node and a leaf\n";
+int oneChild = dispatchBst(root, 8, 1200);
+int leaf = dispatchBst(root, 4, 1200);
+std::cout << "One-child dispatch count: " << oneChild << '\n';
+std::cout << "Leaf dispatch count: " << leaf << '\n';
+std::cout << "Pending at (6, 1200) afterward: " << countBst(root, 6, 1200) << '\n';
+
     clearBst(root);
 }
 
