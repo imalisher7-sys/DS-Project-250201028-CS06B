@@ -44,6 +44,18 @@ void printBatch(const Order* orders, int count, int restaurantId, int pickupSlot
     }
 }
 
+int countBatch(const Order* orders, int count, int restaurantId, int pickupSlot) {
+    int matches = 0;
+
+    for (int i = 0; i < count; ++i) {
+        if (orders[i].restaurantId == restaurantId && orders[i].pickupSlot == pickupSlot) {
+            ++matches;
+        }
+    }
+
+    return matches;
+} 
+
 int dispatchBatch(Order* orders, int& count, int restaurantId, int pickupSlot) {
     int writeIndex = 0;
 
@@ -74,8 +86,11 @@ int main() {
     insertOrder(orders, count, capacity, {103, 5, 1200, 503});
     insertOrder(orders, count, capacity, {104, 5, 1210, 504});
 
-   std::cout << "Before dispatch\n";
+std::cout << "Before dispatch\n";
 printBatch(orders, count, 5, 1200);
+
+int beforeCount = countBatch(orders, count, 5, 1200);
+std::cout << "Pending count before dispatch: " << beforeCount << '\n';
 
 std::cout << "\nDispatching the batch\n";
 int dispatched = dispatchBatch(orders, count, 5, 1200);
@@ -83,6 +98,9 @@ std::cout << "Dispatched count: " << dispatched << '\n';
 
 std::cout << "\nAfter dispatch\n";
 printBatch(orders, count, 5, 1200);
+
+int afterCount = countBatch(orders, count, 5, 1200);
+std::cout << "Pending count after dispatch: " << afterCount << '\n';
 
 std::cout << "\nChecking the other batches\n";
 printBatch(orders, count, 8, 1200);
