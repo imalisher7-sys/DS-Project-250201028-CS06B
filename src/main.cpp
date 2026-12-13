@@ -1,4 +1,6 @@
 #include <iostream>
+#include <sstream>
+#include <string>
 
 struct Order {
     int orderId;
@@ -76,9 +78,28 @@ int dispatchBatch(Order* orders, int& count, int restaurantId, int pickupSlot) {
     return dispatched;
 }
 
+bool readNumber(const char* prompt, int& value) {
+    while (true) {
+        std::cout << prompt;
+        std::string line;
+        if (!std::getline(std::cin, line)) {
+            return false;
+        }
+
+        std::istringstream input(line);
+        char extra;
+        if ((input >> value) && !(input >> extra)) {
+            return true;
+        }
+
+        std::cout << "Enter one whole number.\n";
+    }
+}
+
 int main() {
     int capacity = 2;
     int count = 0;
+    int nextOrderId = 105;
     Order* orders = new Order[capacity];
 
     insertOrder(orders, count, capacity, {101, 5, 1200, 501});
@@ -86,29 +107,60 @@ int main() {
     insertOrder(orders, count, capacity, {103, 5, 1200, 503});
     insertOrder(orders, count, capacity, {104, 5, 1210, 504});
 
-std::cout << "Before dispatch\n";
-printBatch(orders, count, 5, 1200);
+    std::cout << "Loaded 4 sample orders.\n";
 
-int beforeCount = countBatch(orders, count, 5, 1200);
-std::cout << "Pending count before dispatch: " << beforeCount << '\n';
+    while (true) {
+        std::cout << "\nOrderFlow - Array\n"
+                  << "1. Insert an order\n"
+                  << "2. Count a batch\n"
+                  << "3. Show a batch\n"
+                  << "4. Dispatch a batch\n"
+                  << "0. Exit\n";
 
-std::cout << "\nDispatching the batch\n";
-int dispatched = dispatchBatch(orders, count, 5, 1200);
-std::cout << "Dispatched count: " << dispatched << '\n';
+        int choice;
+        if (!readNumber("Choose an option: ", choice) || choice == 0) {
+            break;
+        }
+        if (choice < 1 || choice > 4) {
+            std::cout << "Choose a number from 0 to 4.\n";
+            continue;
+        }
 
-std::cout << "\nAfter dispatch\n";
-printBatch(orders, count, 5, 1200);
+        int restaurantId;
+        int pickupSlot;
+        if (!readNumber("Restaurant ID: ", restaurantId) ||
+            !readNumber("Pickup slot (e.g. 1200): ", pickupSlot)) {
+            break;
+        }
 
-int afterCount = countBatch(orders, count, 5, 1200);
-std::cout << "Pending count after dispatch: " << afterCount << '\n';
+        bool validSlot = pickupSlot >= 0 && pickupSlot < 2400 &&
+                         pickupSlot % 100 < 60 && pickupSlot % 10 == 0;
+        if (restaurantId <= 0 || !validSlot) {
+            std::cout << "Use a positive restaurant ID and a 10-minute slot like 1200.\n";
+            continue;
+        }
 
-std::cout << "\nChecking the other batches\n";
-printBatch(orders, count, 8, 1200);
-printBatch(orders, count, 5, 1210);
-
-std::cout << "\nTrying the same dispatch again\n";
-dispatched = dispatchBatch(orders, count, 5, 1200);
-std::cout << "Dispatched count: " << dispatched << '\n';
+        if (choice == 1) {
+            int customerId;
+            if (!readNumber("Customer ID: ", customerId)) {
+                break;
+            }
+            if (customerId <= 0) {
+                std::cout << "Use a positive customer ID.\n";
+                continue;
+            }
+            insertOrder(orders, count, capacity, {nextOrderId, restaurantId, pickupSlot, customerId});
+            std::cout << "Added order " << nextOrderId << '\n';
+            ++nextOrderId;
+        } else if (choice == 2) {
+            std::cout << "Pending orders: " << countBatch(orders, count, restaurantId, pickupSlot) << '\n';
+        } else if (choice == 3) {
+            printBatch(orders, count, restaurantId, pickupSlot);
+        } else {
+            int dispatched = dispatchBatch(orders, count, restaurantId, pickupSlot);
+            std::cout << "Dispatched count: " << dispatched << '\n';
+        }
+    }
 
     delete[] orders;
     return 0;
