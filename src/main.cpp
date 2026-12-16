@@ -1,13 +1,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
-
-struct Order {
-    int orderId;
-    int restaurantId;
-    int pickupSlot;
-    int customerId;
-};
+#include "orderflow.h"
 
 void insertOrder(Order*& orders, int& count, int& capacity, Order order) {
     if (count == capacity) {
@@ -96,21 +90,88 @@ bool readNumber(const char* prompt, int& value) {
     }
 }
 
-int main() {
+constexpr Order sampleOrders[] = {
+    {101, 5, 1200, 501},
+    {102, 8, 1200, 502},
+    {103, 5, 1200, 503},
+    {104, 5, 1210, 504}
+};
+
+void runBstDemo() {
+    BstNode* root = nullptr;
+    for (const Order& order : sampleOrders) {
+        insertBst(root, order);
+    }
+
+    std::cout << "BST (5, 1200) count: " << countBst(root, 5, 1200) << '\n';
+    printBstBatch(root, 5, 1200);
+    std::cout << "BST (8, 1200) count: " << countBst(root, 8, 1200) << '\n';
+    std::cout << "BST (5, 1210) count: " << countBst(root, 5, 1210) << '\n';
+    std::cout << "BST (9, 1200) count: " << countBst(root, 9, 1200) << '\n';
+
+    // Add keys that exercise the two-child case and preserve the successor's child.
+insertBst(root, {105, 4, 1200, 505});
+insertBst(root, {106, 6, 1200, 506});
+
+std::cout << "\nDispatch the root batch (two children)\n";
+int dispatched = dispatchBst(root, 5, 1200);
+std::cout << "First dispatch count: " << dispatched << '\n';
+dispatched = dispatchBst(root, 5, 1200);
+std::cout << "Second dispatch count: " << dispatched << '\n';
+std::cout << "Pending at (5, 1200): " << countBst(root, 5, 1200) << '\n';
+std::cout << "Pending at (5, 1210): " << countBst(root, 5, 1210) << '\n';
+std::cout << "Pending at (6, 1200): " << countBst(root, 6, 1200) << '\n';
+
+std::cout << "\nDispatch a one-child node and a leaf\n";
+int oneChild = dispatchBst(root, 8, 1200);
+int leaf = dispatchBst(root, 4, 1200);
+std::cout << "One-child dispatch count: " << oneChild << '\n';
+std::cout << "Leaf dispatch count: " << leaf << '\n';
+std::cout << "Pending at (6, 1200) afterward: " << countBst(root, 6, 1200) << '\n';
+
+    clearBst(root);
+}
+
+int main(int argc, char* argv[]) {
+    if (argc == 2 && std::string(argv[1]) == "--bst-demo") {
+        runBstDemo();
+        return 0;
+    }
+
+    std::cout << "1. Array\n"
+              << "2. BST\n"
+              << "0. Exit\n";
+
+    int structureChoice;
+    while (true) {
+        if (!readNumber("Choose a data structure: ", structureChoice) || structureChoice == 0) {
+            return 0;
+        }
+        if (structureChoice == 1 || structureChoice == 2) {
+            break;
+        }
+        std::cout << "Choose 1 for Array, 2 for BST, or 0 to exit.\n";
+    }
+
+    const bool useBst = structureChoice == 2;
     int capacity = 2;
     int count = 0;
     int nextOrderId = 105;
-    Order* orders = new Order[capacity];
+    Order* orders = useBst ? nullptr : new Order[capacity];
+    BstNode* root = nullptr;
 
-    insertOrder(orders, count, capacity, {101, 5, 1200, 501});
-    insertOrder(orders, count, capacity, {102, 8, 1200, 502});
-    insertOrder(orders, count, capacity, {103, 5, 1200, 503});
-    insertOrder(orders, count, capacity, {104, 5, 1210, 504});
+    for (const Order& order : sampleOrders) {
+        if (useBst) {
+            insertBst(root, order);
+        } else {
+            insertOrder(orders, count, capacity, order);
+        }
+    }
 
     std::cout << "Loaded 4 sample orders.\n";
 
     while (true) {
-        std::cout << "\nOrderFlow - Array\n"
+        std::cout << "\nOrderFlow - " << (useBst ? "BST" : "Array") << '\n'
                   << "1. Insert an order\n"
                   << "2. Count a batch\n"
                   << "3. Show a batch\n"
@@ -149,19 +210,35 @@ int main() {
                 std::cout << "Use a positive customer ID.\n";
                 continue;
             }
-            insertOrder(orders, count, capacity, {nextOrderId, restaurantId, pickupSlot, customerId});
+
+            Order order{nextOrderId, restaurantId, pickupSlot, customerId};
+            if (useBst) {
+                insertBst(root, order);
+            } else {
+                insertOrder(orders, count, capacity, order);
+            }
             std::cout << "Added order " << nextOrderId << '\n';
             ++nextOrderId;
         } else if (choice == 2) {
-            std::cout << "Pending orders: " << countBatch(orders, count, restaurantId, pickupSlot) << '\n';
+            int pending = useBst ? countBst(root, restaurantId, pickupSlot)
+                                 : countBatch(orders, count, restaurantId, pickupSlot);
+            std::cout << "Pending orders: " << pending << '\n';
         } else if (choice == 3) {
-            printBatch(orders, count, restaurantId, pickupSlot);
+            if (useBst) {
+                std::cout << "Batch for restaurant " << restaurantId
+                          << ", pickup slot " << pickupSlot << '\n';
+                printBstBatch(root, restaurantId, pickupSlot);
+            } else {
+                printBatch(orders, count, restaurantId, pickupSlot);
+            }
         } else {
-            int dispatched = dispatchBatch(orders, count, restaurantId, pickupSlot);
+            int dispatched = useBst ? dispatchBst(root, restaurantId, pickupSlot)
+                                    : dispatchBatch(orders, count, restaurantId, pickupSlot);
             std::cout << "Dispatched count: " << dispatched << '\n';
         }
     }
 
+    clearBst(root);
     delete[] orders;
     return 0;
 }
