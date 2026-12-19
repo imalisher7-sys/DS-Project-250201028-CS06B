@@ -67,22 +67,35 @@ int countBst(const BstNode* root, int restaurantId, int pickupSlot) {
     return batch == nullptr ? 0 : batch->orderCount;
 }
 
-void printBstBatch(const BstNode* root, int restaurantId, int pickupSlot) {
+int retrieveBstBatch(const BstNode* root, int restaurantId, int pickupSlot,
+                     Order* output) {
     const BstNode* batch = findBstBatch(root, restaurantId, pickupSlot);
     if (batch == nullptr) {
-        std::cout << "No orders in this batch.\n";
-        return;
+        if (!output) {
+            std::cout << "No orders in this batch.\n";
+        }
+        return 0;
     }
 
+    int matches = 0;
     for (const BstOrderNode* entry = batch->first; entry != nullptr; entry = entry->next) {
-        std::cout << "Order " << entry->order.orderId
-                  << " (customer " << entry->order.customerId << ")\n";
+        if (output) {
+            output[matches] = entry->order;
+        } else {
+            std::cout << "Order " << entry->order.orderId
+                      << " (customer " << entry->order.customerId << ")\n";
+        }
+        ++matches;
     }
+    return matches;
 }
 
-static void deleteBstOrders(BstOrderNode* entry, bool showDispatch) {
+static void deleteBstOrders(BstOrderNode* entry, bool showDispatch, Order* output = nullptr) {
+    int index = 0;
     while (entry != nullptr) {
-        if (showDispatch) {
+        if (output) {
+            output[index++] = entry->order;
+        } else if (showDispatch) {
             std::cout << "Dispatched order " << entry->order.orderId << '\n';
         }
         BstOrderNode* next = entry->next;
@@ -101,17 +114,17 @@ static BstNode* detachSmallest(BstNode*& subtree) {
     return smallest;
 }
 
-int dispatchBst(BstNode*& root, int restaurantId, int pickupSlot) {
+int dispatchBst(BstNode*& root, int restaurantId, int pickupSlot, Order* output) {
     if (root == nullptr) {
         return 0;
     }
 
     int comparison = compareBatch(restaurantId, pickupSlot, *root);
     if (comparison < 0) {
-        return dispatchBst(root->left, restaurantId, pickupSlot);
+        return dispatchBst(root->left, restaurantId, pickupSlot, output);
     }
     if (comparison > 0) {
-        return dispatchBst(root->right, restaurantId, pickupSlot);
+        return dispatchBst(root->right, restaurantId, pickupSlot, output);
     }
 
     BstNode* removed = root;
@@ -128,7 +141,7 @@ int dispatchBst(BstNode*& root, int restaurantId, int pickupSlot) {
         root = successor;
     }
 
-    deleteBstOrders(removed->first, true);
+    deleteBstOrders(removed->first, true, output);
     delete removed;
     return dispatched;
 }

@@ -1,6 +1,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <limits>
 #include "orderflow.h"
 
 void insertOrder(Order*& orders, int& count, int& capacity, Order order) {
@@ -21,23 +22,26 @@ void insertOrder(Order*& orders, int& count, int& capacity, Order order) {
     ++count;
 }
 
-void printBatch(const Order* orders, int count, int restaurantId, int pickupSlot) {
-    std::cout << "Batch for restaurant " << restaurantId
-              << ", pickup slot " << pickupSlot << '\n';
-
-    bool found = false;
+int retrieveBatch(const Order* orders, int count, int restaurantId, int pickupSlot,
+                  Order* output) {
+    int matches = 0;
     for (int i = 0; i < count; ++i) {
         const Order& order = orders[i];
         if (order.restaurantId == restaurantId && order.pickupSlot == pickupSlot) {
-            std::cout << "Order " << order.orderId
-                      << " (customer " << order.customerId << ")\n";
-            found = true;
+            if (output) {
+                output[matches] = order;
+            } else {
+                std::cout << "Order " << order.orderId
+                          << " (customer " << order.customerId << ")\n";
+            }
+            ++matches;
         }
     }
 
-    if (!found) {
+    if (!output && matches == 0) {
         std::cout << "No orders in this batch.\n";
     }
+    return matches;
 }
 
 int countBatch(const Order* orders, int count, int restaurantId, int pickupSlot) {
@@ -50,24 +54,30 @@ int countBatch(const Order* orders, int count, int restaurantId, int pickupSlot)
     }
 
     return matches;
-} 
+}
 
-int dispatchBatch(Order* orders, int& count, int restaurantId, int pickupSlot) {
+int dispatchBatch(Order* orders, int& count, int restaurantId, int pickupSlot,
+                  Order* output) {
     int writeIndex = 0;
+    int dispatched = 0;
 
     for (int readIndex = 0; readIndex < count; ++readIndex) {
         const Order& order = orders[readIndex];
         bool matchesBatch = order.restaurantId == restaurantId && order.pickupSlot == pickupSlot;
 
         if (matchesBatch) {
-            std::cout << "Dispatched order " << order.orderId << '\n';
+            if (output) {
+                output[dispatched] = order;
+            } else {
+                std::cout << "Dispatched order " << order.orderId << '\n';
+            }
+            ++dispatched;
         } else {
             orders[writeIndex] = order;
             ++writeIndex;
         }
     }
 
-    int dispatched = count - writeIndex;
     count = writeIndex;
     return dispatched;
 }
@@ -104,35 +114,39 @@ void runBstDemo() {
     }
 
     std::cout << "BST (5, 1200) count: " << countBst(root, 5, 1200) << '\n';
-    printBstBatch(root, 5, 1200);
+    retrieveBstBatch(root, 5, 1200);
     std::cout << "BST (8, 1200) count: " << countBst(root, 8, 1200) << '\n';
     std::cout << "BST (5, 1210) count: " << countBst(root, 5, 1210) << '\n';
     std::cout << "BST (9, 1200) count: " << countBst(root, 9, 1200) << '\n';
 
     // Add keys that exercise the two-child case and preserve the successor's child.
-insertBst(root, {105, 4, 1200, 505});
-insertBst(root, {106, 6, 1200, 506});
+    insertBst(root, {105, 4, 1200, 505});
+    insertBst(root, {106, 6, 1200, 506});
 
-std::cout << "\nDispatch the root batch (two children)\n";
-int dispatched = dispatchBst(root, 5, 1200);
-std::cout << "First dispatch count: " << dispatched << '\n';
-dispatched = dispatchBst(root, 5, 1200);
-std::cout << "Second dispatch count: " << dispatched << '\n';
-std::cout << "Pending at (5, 1200): " << countBst(root, 5, 1200) << '\n';
-std::cout << "Pending at (5, 1210): " << countBst(root, 5, 1210) << '\n';
-std::cout << "Pending at (6, 1200): " << countBst(root, 6, 1200) << '\n';
+    std::cout << "\nDispatch the root batch (two children)\n";
+    int dispatched = dispatchBst(root, 5, 1200);
+    std::cout << "First dispatch count: " << dispatched << '\n';
+    dispatched = dispatchBst(root, 5, 1200);
+    std::cout << "Second dispatch count: " << dispatched << '\n';
+    std::cout << "Pending at (5, 1200): " << countBst(root, 5, 1200) << '\n';
+    std::cout << "Pending at (5, 1210): " << countBst(root, 5, 1210) << '\n';
+    std::cout << "Pending at (6, 1200): " << countBst(root, 6, 1200) << '\n';
 
-std::cout << "\nDispatch a one-child node and a leaf\n";
-int oneChild = dispatchBst(root, 8, 1200);
-int leaf = dispatchBst(root, 4, 1200);
-std::cout << "One-child dispatch count: " << oneChild << '\n';
-std::cout << "Leaf dispatch count: " << leaf << '\n';
-std::cout << "Pending at (6, 1200) afterward: " << countBst(root, 6, 1200) << '\n';
+    std::cout << "\nDispatch a one-child node and a leaf\n";
+    int oneChild = dispatchBst(root, 8, 1200);
+    int leaf = dispatchBst(root, 4, 1200);
+    std::cout << "One-child dispatch count: " << oneChild << '\n';
+    std::cout << "Leaf dispatch count: " << leaf << '\n';
+    std::cout << "Pending at (6, 1200) afterward: " << countBst(root, 6, 1200) << '\n';
 
     clearBst(root);
 }
 
 int main(int argc, char* argv[]) {
+    if (argc >= 2 && std::string(argv[1]) == "--benchmark") {
+        return runBenchmark(argc, argv);
+    }
+
     if (argc == 2 && std::string(argv[1]) == "--bst-demo") {
         runBstDemo();
         return 0;
@@ -154,21 +168,48 @@ int main(int argc, char* argv[]) {
     }
 
     const bool useBst = structureChoice == 2;
-    int capacity = 2;
-    int count = 0;
-    int nextOrderId = 105;
-    Order* orders = useBst ? nullptr : new Order[capacity];
-    BstNode* root = nullptr;
 
-    for (const Order& order : sampleOrders) {
-        if (useBst) {
-            insertBst(root, order);
-        } else {
-            insertOrder(orders, count, capacity, order);
-        }
+    std::cout << "CSV path (Enter for built-in sample): ";
+    std::string csvPath;
+    if (!std::getline(std::cin, csvPath)) {
+        return 0;
     }
 
-    std::cout << "Loaded 4 sample orders.\n";
+    int capacity = 2;
+    int count = 0;
+    long long nextOrderId = 1;
+    Order* orders = nullptr;
+    BstNode* root = nullptr;
+
+    {
+        std::vector<Order> inputOrders;
+
+        if (csvPath.empty()) {
+            for (const Order& order : sampleOrders) {
+                inputOrders.push_back(order);
+            }
+        } else if (!loadOrdersCsv(csvPath, inputOrders)) {
+            return 1;
+        }
+
+        if (!useBst) {
+            orders = new Order[capacity];
+        }
+
+        for (const Order& order : inputOrders) {
+            if (useBst) {
+                insertBst(root, order);
+            } else {
+                insertOrder(orders, count, capacity, order);
+            }
+
+            if (nextOrderId <= order.orderId) {
+                nextOrderId = static_cast<long long>(order.orderId) + 1;
+            }
+        }
+
+        std::cout << "Loaded " << inputOrders.size() << " orders.\n";
+    }
 
     while (true) {
         std::cout << "\nOrderFlow - " << (useBst ? "BST" : "Array") << '\n'
@@ -211,7 +252,13 @@ int main(int argc, char* argv[]) {
                 continue;
             }
 
-            Order order{nextOrderId, restaurantId, pickupSlot, customerId};
+            if (nextOrderId > std::numeric_limits<int>::max()) {
+                std::cout << "Order ID limit reached.\n";
+                continue;
+            }
+
+            Order order{static_cast<int>(nextOrderId),
+                        restaurantId, pickupSlot, customerId};
             if (useBst) {
                 insertBst(root, order);
             } else {
@@ -224,12 +271,12 @@ int main(int argc, char* argv[]) {
                                  : countBatch(orders, count, restaurantId, pickupSlot);
             std::cout << "Pending orders: " << pending << '\n';
         } else if (choice == 3) {
+            std::cout << "Batch for restaurant " << restaurantId
+                      << ", pickup slot " << pickupSlot << '\n';
             if (useBst) {
-                std::cout << "Batch for restaurant " << restaurantId
-                          << ", pickup slot " << pickupSlot << '\n';
-                printBstBatch(root, restaurantId, pickupSlot);
+                retrieveBstBatch(root, restaurantId, pickupSlot);
             } else {
-                printBatch(orders, count, restaurantId, pickupSlot);
+                retrieveBatch(orders, count, restaurantId, pickupSlot);
             }
         } else {
             int dispatched = useBst ? dispatchBst(root, restaurantId, pickupSlot)
