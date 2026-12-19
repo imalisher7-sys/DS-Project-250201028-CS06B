@@ -1,6 +1,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <limits>
 #include "orderflow.h"
 
 void insertOrder(Order*& orders, int& count, int& capacity, Order order) {
@@ -153,22 +154,49 @@ int main(int argc, char* argv[]) {
         std::cout << "Choose 1 for Array, 2 for BST, or 0 to exit.\n";
     }
 
-    const bool useBst = structureChoice == 2;
-    int capacity = 2;
-    int count = 0;
-    int nextOrderId = 105;
-    Order* orders = useBst ? nullptr : new Order[capacity];
-    BstNode* root = nullptr;
+        const bool useBst = structureChoice == 2;
 
-    for (const Order& order : sampleOrders) {
-        if (useBst) {
-            insertBst(root, order);
-        } else {
-            insertOrder(orders, count, capacity, order);
-        }
+    std::cout << "CSV path (Enter for built-in sample): ";
+    std::string csvPath;
+    if (!std::getline(std::cin, csvPath)) {
+        return 0;
     }
 
-    std::cout << "Loaded 4 sample orders.\n";
+    int capacity = 2;
+    int count = 0;
+    long long nextOrderId = 1;
+    Order* orders = nullptr;
+    BstNode* root = nullptr;
+
+    {
+        std::vector<Order> inputOrders;
+
+        if (csvPath.empty()) {
+            for (const Order& order : sampleOrders) {
+                inputOrders.push_back(order);
+            }
+        } else if (!loadOrdersCsv(csvPath, inputOrders)) {
+            return 1;
+        }
+
+        if (!useBst) {
+            orders = new Order[capacity];
+        }
+
+        for (const Order& order : inputOrders) {
+            if (useBst) {
+                insertBst(root, order);
+            } else {
+                insertOrder(orders, count, capacity, order);
+            }
+
+            if (nextOrderId <= order.orderId) {
+                nextOrderId = static_cast<long long>(order.orderId) + 1;
+            }
+        }
+
+        std::cout << "Loaded " << inputOrders.size() << " orders.\n";
+    }
 
     while (true) {
         std::cout << "\nOrderFlow - " << (useBst ? "BST" : "Array") << '\n'
@@ -211,7 +239,13 @@ int main(int argc, char* argv[]) {
                 continue;
             }
 
-            Order order{nextOrderId, restaurantId, pickupSlot, customerId};
+            if (nextOrderId > std::numeric_limits<int>::max()) {
+    std::cout << "Order ID limit reached.\n";
+    continue;
+}
+
+Order order{static_cast<int>(nextOrderId),
+     restaurantId, pickupSlot, customerId};
             if (useBst) {
                 insertBst(root, order);
             } else {
