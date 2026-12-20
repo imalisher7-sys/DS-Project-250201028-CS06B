@@ -38,4 +38,25 @@ int dispatchBst(BstNode*& root, int restaurantId, int pickupSlot,
 
 void clearBst(BstNode*& root);
 
+struct HashBatch;
+
+// Each bucket points to a chain of batches. Allocate buckets on first use.
+struct HashTable {
+    HashBatch** buckets = nullptr;
+
+    HashTable() = default;
+    HashTable(const HashTable&) = delete;
+    HashTable& operator=(const HashTable&) = delete;
+    ~HashTable();
+};
+
+void insertHash(HashTable& table, Order order);
+int countHash(const HashTable& table, int restaurantId, int pickupSlot);
+int retrieveHashBatch(const HashTable& table, int restaurantId, int pickupSlot,
+                      Order* output = nullptr);
+int dispatchHash(HashTable& table, int restaurantId, int pickupSlot,
+                 Order* output = nullptr);
+void clearHash(HashTable& table);
+int runHashDemo();
+
 int runBenchmark(int argc, char* argv[]);

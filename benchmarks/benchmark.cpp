@@ -17,7 +17,7 @@ using Clock = std::chrono::steady_clock;
 constexpr int rounds = 2500;
 constexpr int operations = rounds * 4;
 
-// Pick all requests before starting either timer. Both structures get the
+// Pick all requests before starting either timer. All structures get the
 // same sequence, including some searches for a restaurant with no orders.
 struct Request {
     int action; // Same numbers as the interactive menu.
@@ -62,12 +62,13 @@ double milliseconds(Clock::time_point start, Clock::time_point end) {
 int runBenchmark(int argc, char* argv[]) {
     const std::string name = argc == 4 ? argv[2] : "";
     const std::string size = argc == 4 ? argv[3] : "";
-    if ((name != "Array" && name != "BST") ||
+    if ((name != "Array" && name != "BST" && name != "Hash") ||
         (size != "10000" && size != "25000" && size != "50000" && size != "100000")) {
-        std::cerr << "Usage: orderflow-bench.exe --benchmark Array|BST 10000|25000|50000|100000\n";
+        std::cerr << "Usage: orderflow-bench.exe --benchmark Array|BST|Hash 10000|25000|50000|100000\n";
         return 1;
     }
     const bool useBst = name == "BST";
+    const bool useHash = name == "Hash";
     const int n = std::stoi(size);
     std::vector<Order> rows;
     if (!loadOrdersCsv("data/generated/orders.csv", rows, n)) {
@@ -83,13 +84,17 @@ int runBenchmark(int argc, char* argv[]) {
     // batch will fit in this buffer. output.get() gives its first address.
     std::unique_ptr<Order[]> output(new Order[n + rounds]);
     BstNode* root = nullptr;
+    HashTable table;
     Order* orders = nullptr;
     int count = 0;
     int capacity = 2;
 
     // Timer 1 measures building the structure from the already parsed CSV.
     const auto buildStart = Clock::now();
-    if (useBst) {
+    if (useHash) {
+        // The first insertion also allocates and initializes the buckets.
+        for (const Order& row : rows) insertHash(table, row);
+    } else if (useBst) {
         for (const Order& row : rows) insertBst(root, row);
     } else {
         orders = new Order[capacity];
@@ -109,19 +114,23 @@ int runBenchmark(int argc, char* argv[]) {
         int slot = order.pickupSlot;
         int matches = 0;
         if (request.action == 1) {
-            if (useBst) insertBst(root, order);
+            if (useHash) insertHash(table, order);
+            else if (useBst) insertBst(root, order);
             else insertOrder(orders, count, capacity, order);
         } else if (request.action == 2) {
-            matches = useBst ? countBst(root, restaurant, slot)
-                             : countBatch(orders, count, restaurant, slot);
+            if (useHash) matches = countHash(table, restaurant, slot);
+            else if (useBst) matches = countBst(root, restaurant, slot);
+            else matches = countBatch(orders, count, restaurant, slot);
             counted += matches;
         } else if (request.action == 3) {
-            matches = useBst ? retrieveBstBatch(root, restaurant, slot, output.get())
-                             : retrieveBatch(orders, count, restaurant, slot, output.get());
+            if (useHash) matches = retrieveHashBatch(table, restaurant, slot, output.get());
+            else if (useBst) matches = retrieveBstBatch(root, restaurant, slot, output.get());
+            else matches = retrieveBatch(orders, count, restaurant, slot, output.get());
             retrieved += matches;
         } else {
-            matches = useBst ? dispatchBst(root, restaurant, slot, output.get())
-                             : dispatchBatch(orders, count, restaurant, slot, output.get());
+            if (useHash) matches = dispatchHash(table, restaurant, slot, output.get());
+            else if (useBst) matches = dispatchBst(root, restaurant, slot, output.get());
+            else matches = dispatchBatch(orders, count, restaurant, slot, output.get());
             dispatched += matches;
         }
         // Weight counts and IDs by request position so different answers
