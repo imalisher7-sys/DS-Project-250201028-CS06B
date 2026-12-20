@@ -151,9 +151,13 @@ int main(int argc, char* argv[]) {
         runBstDemo();
         return 0;
     }
+    if (argc == 2 && std::string(argv[1]) == "--hash-demo") {
+        return runHashDemo();
+    }
 
     std::cout << "1. Array\n"
               << "2. BST\n"
+              << "3. Hash Table (separate chaining)\n"
               << "0. Exit\n";
 
     int structureChoice;
@@ -161,13 +165,15 @@ int main(int argc, char* argv[]) {
         if (!readNumber("Choose a data structure: ", structureChoice) || structureChoice == 0) {
             return 0;
         }
-        if (structureChoice == 1 || structureChoice == 2) {
+        if (structureChoice >= 1 && structureChoice <= 3) {
             break;
         }
-        std::cout << "Choose 1 for Array, 2 for BST, or 0 to exit.\n";
+        std::cout << "Choose 1 for Array, 2 for BST, 3 for Hash Table, or 0 to exit.\n";
     }
 
     const bool useBst = structureChoice == 2;
+    const bool useHash = structureChoice == 3;
+    const char* structureName = useHash ? "Hash Table" : (useBst ? "BST" : "Array");
 
     std::cout << "CSV path (Enter for built-in sample): ";
     std::string csvPath;
@@ -180,6 +186,7 @@ int main(int argc, char* argv[]) {
     long long nextOrderId = 1;
     Order* orders = nullptr;
     BstNode* root = nullptr;
+    HashTable table;
 
     {
         std::vector<Order> inputOrders;
@@ -192,12 +199,14 @@ int main(int argc, char* argv[]) {
             return 1;
         }
 
-        if (!useBst) {
+        if (structureChoice == 1) {
             orders = new Order[capacity];
         }
 
         for (const Order& order : inputOrders) {
-            if (useBst) {
+            if (useHash) {
+                insertHash(table, order);
+            } else if (useBst) {
                 insertBst(root, order);
             } else {
                 insertOrder(orders, count, capacity, order);
@@ -212,7 +221,7 @@ int main(int argc, char* argv[]) {
     }
 
     while (true) {
-        std::cout << "\nOrderFlow - " << (useBst ? "BST" : "Array") << '\n'
+        std::cout << "\nOrderFlow - " << structureName << '\n'
                   << "1. Insert an order\n"
                   << "2. Count a batch\n"
                   << "3. Show a batch\n"
@@ -259,7 +268,9 @@ int main(int argc, char* argv[]) {
 
             Order order{static_cast<int>(nextOrderId),
                         restaurantId, pickupSlot, customerId};
-            if (useBst) {
+            if (useHash) {
+                insertHash(table, order);
+            } else if (useBst) {
                 insertBst(root, order);
             } else {
                 insertOrder(orders, count, capacity, order);
@@ -267,20 +278,26 @@ int main(int argc, char* argv[]) {
             std::cout << "Added order " << nextOrderId << '\n';
             ++nextOrderId;
         } else if (choice == 2) {
-            int pending = useBst ? countBst(root, restaurantId, pickupSlot)
-                                 : countBatch(orders, count, restaurantId, pickupSlot);
+            int pending;
+            if (useHash) pending = countHash(table, restaurantId, pickupSlot);
+            else if (useBst) pending = countBst(root, restaurantId, pickupSlot);
+            else pending = countBatch(orders, count, restaurantId, pickupSlot);
             std::cout << "Pending orders: " << pending << '\n';
         } else if (choice == 3) {
             std::cout << "Batch for restaurant " << restaurantId
                       << ", pickup slot " << pickupSlot << '\n';
-            if (useBst) {
+            if (useHash) {
+                retrieveHashBatch(table, restaurantId, pickupSlot);
+            } else if (useBst) {
                 retrieveBstBatch(root, restaurantId, pickupSlot);
             } else {
                 retrieveBatch(orders, count, restaurantId, pickupSlot);
             }
         } else {
-            int dispatched = useBst ? dispatchBst(root, restaurantId, pickupSlot)
-                                    : dispatchBatch(orders, count, restaurantId, pickupSlot);
+            int dispatched;
+            if (useHash) dispatched = dispatchHash(table, restaurantId, pickupSlot);
+            else if (useBst) dispatched = dispatchBst(root, restaurantId, pickupSlot);
+            else dispatched = dispatchBatch(orders, count, restaurantId, pickupSlot);
             std::cout << "Dispatched count: " << dispatched << '\n';
         }
     }

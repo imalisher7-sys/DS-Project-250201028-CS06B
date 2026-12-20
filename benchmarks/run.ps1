@@ -1,6 +1,6 @@
 # Run from the project folder in Developer PowerShell.
-# Build first with the same optimization settings for both structures.
-# cl /nologo /std:c++17 /EHsc /O2 /W4 /Fe:orderflow-bench.exe src\main.cpp src\bst.cpp src\csv_loader.cpp benchmarks\benchmark.cpp
+# Build all three structures with the same optimization settings.
+# cl /nologo /std:c++17 /EHsc /O2 /W4 /Fe:orderflow-bench.exe src\main.cpp src\bst.cpp src\hash.cpp src\csv_loader.cpp benchmarks\benchmark.cpp
 # Then run .\benchmarks\run.ps1
 
 $ErrorActionPreference = 'Stop'
@@ -14,8 +14,12 @@ if (-not (Test-Path -LiteralPath '.\data\generated\orders.csv')) {
 $results = foreach ($size in 10000, 25000, 50000, 100000) {
     $reference = $null
     for ($trial = 1; $trial -le 3; $trial++) {
-        # Alternate which structure runs first.
-        $names = if ($trial % 2 -eq 1) { 'Array', 'BST' } else { 'BST', 'Array' }
+        # Each structure runs first, second and third once per dataset size.
+        $names = switch ($trial) {
+            1 { 'Array', 'BST', 'Hash' }
+            2 { 'BST', 'Hash', 'Array' }
+            3 { 'Hash', 'Array', 'BST' }
+        }
         foreach ($name in $names) {
             $output = & .\orderflow-bench.exe --benchmark $name $size
             if ($LASTEXITCODE -ne 0 -or $output.Count -ne 2) {
@@ -40,11 +44,12 @@ $results = foreach ($size in 10000, 25000, 50000, 100000) {
 }
 
 # Write the CSV only after every comparison has passed.
-$csvPath = '.\benchmarks\array_vs_bst.csv'
+if ($results.Count -ne 36) { throw 'Expected 36 trials. Check the runner.' }
+$csvPath = '.\benchmarks\array_bst_hash.csv'
 if ($PSVersionTable.PSVersion.Major -lt 6) {
     $results | Export-Csv -LiteralPath $csvPath -NoTypeInformation -Encoding UTF8
 } else {
     $results | Export-Csv -LiteralPath $csvPath -Encoding UTF8
 }
 $results | Format-Table orders, structure, trial, build_ms, mixed_ms, peak_ram_mb
-Write-Host "Saved $($results.Count) rows to benchmarks/array_vs_bst.csv"
+Write-Host "Saved $($results.Count) rows to benchmarks/array_bst_hash.csv"
